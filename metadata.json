@@ -1,0 +1,6 @@
+{
+  "name": "BMW V6 Admin",
+  "description": "VIP WinGo 1M prediction app with subscription access keys, in-app Famgateway checkout, and a separate Admin control APK.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

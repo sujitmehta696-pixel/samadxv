@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">BMW V6 Admin</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="admin_gate_title">BMW V6 ADMIN</string>
+    <string name="admin_gate_subtitle">CONTROL CENTER · GATEWAY, PLANS &amp; KEYS</string>
+    <string name="unauthorized_title">ADMIN ACCESS REQUIRED</string>
+    <string name="unauthorized_message">This Google account does not have Admin privileges. Sign in with the authorized admin account or ask an existing admin to add your UID.</string>
+</resources>

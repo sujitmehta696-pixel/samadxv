@@ -1,0 +1,332 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        ('email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         'email' in request.auth.token &&
+         request.auth.token.email == 'sujitmehta696@gmail.com')
+      );
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidAdmin(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             data.role == 'ADMIN' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGatewayConfig(data) {
+      return data.famgatewayApiKey is string && data.famgatewayApiKey.size() <= 300 &&
+             data.backendUrl is string && data.backendUrl.size() <= 500 &&
+             data.telegramUrl is string && data.telegramUrl.size() <= 500 &&
+             data.gatewayEnabled is bool &&
+             (!('updatedByUid' in data) || (data.updatedByUid is string && data.updatedByUid.size() <= 128)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminSecrets(data) {
+      return data.famgatewaySecret is string && data.famgatewaySecret.size() <= 300 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPlan(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 60 &&
+             data.priceInr is int && data.priceInr >= 1 && data.priceInr <= 100000 &&
+             data.durationHours is int && data.durationHours >= 1 && data.durationHours <= 87600 &&
+             data.badge is string && data.badge.size() <= 30 &&
+             data.active is bool &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUser(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() <= 120 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.deviceId is string && data.deviceId.size() >= 6 && data.deviceId.size() <= 128 &&
+             (!('activeKeyCode' in data) || (data.activeKeyCode is string && data.activeKeyCode.size() <= 64)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPaymentOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 200)) &&
+             data.planId is string && isValidId(data.planId) &&
+             data.amountInr is int && data.amountInr >= 1 && data.amountInr <= 100000 &&
+             data.durationHours is int && data.durationHours >= 1 && data.durationHours <= 87600 &&
+             data.gateway == 'FAMGATEWAY' &&
+             data.status in ['PENDING', 'PAID', 'FAILED'] &&
+             data.deviceId is string && data.deviceId.size() >= 6 && data.deviceId.size() <= 128 &&
+             (!('gatewayOrderId' in data) || (data.gatewayOrderId is string && data.gatewayOrderId.size() <= 128)) &&
+             (!('paymentUrl' in data) || (data.paymentUrl is string && data.paymentUrl.size() <= 1000)) &&
+             (!('gatewayTxId' in data) || (data.gatewayTxId is string && data.gatewayTxId.size() <= 128)) &&
+             (!('paidAt' in data) || isValidTimestamp(data.paidAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVoucherKey(data) {
+      return data.keyCode is string && isValidId(data.keyCode) &&
+             data.planId is string && isValidId(data.planId) &&
+             data.durationHours is int && data.durationHours >= 1 && data.durationHours <= 87600 &&
+             data.status in ['UNCLAIMED', 'CLAIMED', 'REVOKED'] &&
+             (!('claimedByUid' in data) || (data.claimedByUid is string && data.claimedByUid.size() <= 128)) &&
+             (!('deviceId' in data) || (data.deviceId is string && data.deviceId.size() <= 128)) &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 120)) &&
+             (!('claimedAt' in data) || isValidTimestamp(data.claimedAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLicense(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 200)) &&
+             data.keyCode is string && isValidId(data.keyCode) &&
+             data.planId is string && isValidId(data.planId) &&
+             data.planTitle is string && data.planTitle.size() >= 2 && data.planTitle.size() <= 60 &&
+             data.durationHours is int && data.durationHours >= 1 && data.durationHours <= 87600 &&
+             data.priceInr is int && data.priceInr >= 0 && data.priceInr <= 100000 &&
+             data.deviceId is string && data.deviceId.size() <= 128 &&
+             data.status in ['ACTIVE', 'LOCKED', 'EXPIRED'] &&
+             data.source in ['FAMGATEWAY', 'VOUCHER', 'ADMIN'] &&
+             (!('paymentOrderId' in data) || (data.paymentOrderId is string && data.paymentOrderId.size() <= 128)) &&
+             data.expiresAt is timestamp &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isVerifiedPaidOrderActivation(data) {
+      return data.source == 'FAMGATEWAY' &&
+             'paymentOrderId' in data &&
+             isValidId(data.paymentOrderId) &&
+             getAfter(/databases/$(database)/documents/payment_orders/$(data.paymentOrderId)).data.status == 'PAID' &&
+             getAfter(/databases/$(database)/documents/payment_orders/$(data.paymentOrderId)).data.userId == request.auth.uid &&
+             data.planId == getAfter(/databases/$(database)/documents/payment_orders/$(data.paymentOrderId)).data.planId &&
+             data.durationHours == getAfter(/databases/$(database)/documents/payment_orders/$(data.paymentOrderId)).data.durationHours &&
+             data.priceInr == getAfter(/databases/$(database)/documents/payment_orders/$(data.paymentOrderId)).data.amountInr;
+    }
+
+    function isVerifiedVoucherActivation(data) {
+      return data.source == 'VOUCHER' &&
+             get(/databases/$(database)/documents/voucher_keys/$(data.keyCode)).data.status == 'UNCLAIMED' &&
+             getAfter(/databases/$(database)/documents/voucher_keys/$(data.keyCode)).data.status == 'CLAIMED' &&
+             getAfter(/databases/$(database)/documents/voucher_keys/$(data.keyCode)).data.claimedByUid == request.auth.uid &&
+             data.planId == get(/databases/$(database)/documents/voucher_keys/$(data.keyCode)).data.planId &&
+             data.durationHours == get(/databases/$(database)/documents/voucher_keys/$(data.keyCode)).data.durationHours;
+    }
+
+    // --- COLLECTIONS ---
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminUid) && isValidAdmin(incoming()) &&
+                       incoming().uid == adminUid &&
+                       incoming().keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'role', 'createdAt', 'updatedAt']);
+      allow update: if isAdmin() && isValidId(adminUid) && isValidAdmin(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    match /app_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId) && (configId == 'gateway' || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(configId) && (
+        (configId == 'gateway' &&
+          incoming().keys().hasAll(['famgatewayApiKey', 'backendUrl', 'telegramUrl', 'gatewayEnabled', 'updatedAt']) &&
+          incoming().keys().hasOnly(['famgatewayApiKey', 'backendUrl', 'telegramUrl', 'gatewayEnabled', 'updatedByUid', 'updatedAt']) &&
+          isValidGatewayConfig(incoming())) ||
+        (configId == 'admin_secrets' &&
+          incoming().keys().hasAll(['famgatewaySecret', 'updatedAt']) &&
+          incoming().keys().hasOnly(['famgatewaySecret', 'updatedAt']) &&
+          isValidAdminSecrets(incoming()))
+      );
+      allow update: if isAdmin() && isValidId(configId) && (
+        (configId == 'gateway' &&
+          incoming().keys().hasOnly(['famgatewayApiKey', 'backendUrl', 'telegramUrl', 'gatewayEnabled', 'updatedByUid', 'updatedAt']) &&
+          isValidGatewayConfig(incoming())) ||
+        (configId == 'admin_secrets' &&
+          incoming().keys().hasOnly(['famgatewaySecret', 'updatedAt']) &&
+          isValidAdminSecrets(incoming()))
+      );
+      allow delete: if false;
+    }
+
+    match /subscription_plans/{planId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(planId) &&
+                       incoming().keys().hasAll(['title', 'priceInr', 'durationHours', 'badge', 'active', 'sortOrder', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'priceInr', 'durationHours', 'badge', 'active', 'sortOrder', 'createdAt', 'updatedAt']) &&
+                       isValidPlan(incoming());
+      allow update: if isAdmin() && isValidId(planId) &&
+                       isValidPlan(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'priceInr', 'durationHours', 'badge', 'active', 'sortOrder', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(planId);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'deviceId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'deviceId', 'activeKeyCode', 'createdAt', 'updatedAt']) &&
+                       isValidUser(incoming());
+      allow update: if isSignedIn() && isValidId(userId) &&
+                       isValidUser(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (request.auth.uid == userId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'deviceId', 'activeKeyCode', 'updatedAt']))
+                       );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /payment_orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(orderId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll(['userId', 'planId', 'amountInr', 'durationHours', 'gateway', 'status', 'deviceId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'userEmail', 'planId', 'amountInr', 'durationHours', 'gateway', 'status', 'deviceId', 'gatewayOrderId', 'paymentUrl', 'createdAt', 'updatedAt']) &&
+                       isValidPaymentOrder(incoming()) &&
+                       exists(/databases/$(database)/documents/subscription_plans/$(incoming().planId)) &&
+                       get(/databases/$(database)/documents/subscription_plans/$(incoming().planId)).data.active == true &&
+                       incoming().amountInr == get(/databases/$(database)/documents/subscription_plans/$(incoming().planId)).data.priceInr &&
+                       incoming().durationHours == get(/databases/$(database)/documents/subscription_plans/$(incoming().planId)).data.durationHours;
+      allow update: if isSignedIn() && isValidId(orderId) &&
+                       isValidPaymentOrder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().planId == existing().planId &&
+                       incoming().amountInr == existing().amountInr &&
+                       incoming().durationHours == existing().durationHours &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (existing().userId == request.auth.uid &&
+                          existing().status == 'PENDING' && (
+                            (incoming().status == 'PENDING' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['gatewayOrderId', 'paymentUrl', 'updatedAt'])) ||
+                            (incoming().status == 'PAID' &&
+                             'gatewayTxId' in incoming() &&
+                             incoming().gatewayTxId is string &&
+                             incoming().gatewayTxId.size() >= 4 &&
+                             'paidAt' in incoming() &&
+                             isValidTimestamp(incoming().paidAt) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'gatewayOrderId', 'gatewayTxId', 'paidAt', 'updatedAt'])) ||
+                            (incoming().status == 'FAILED' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                          ))
+                       );
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /voucher_keys/{keyCode} {
+      allow get: if isSignedIn() && isValidId(keyCode);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(keyCode) &&
+                       incoming().keyCode == keyCode &&
+                       incoming().status == 'UNCLAIMED' &&
+                       incoming().keys().hasAll(['keyCode', 'planId', 'durationHours', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['keyCode', 'planId', 'durationHours', 'status', 'note', 'createdAt', 'updatedAt']) &&
+                       isValidVoucherKey(incoming());
+      allow update: if isSignedIn() && isValidId(keyCode) &&
+                       isValidVoucherKey(incoming()) &&
+                       incoming().keyCode == existing().keyCode &&
+                       incoming().planId == existing().planId &&
+                       incoming().durationHours == existing().durationHours &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (existing().status == 'UNCLAIMED' &&
+                          incoming().status == 'CLAIMED' &&
+                          'claimedByUid' in incoming() &&
+                          incoming().claimedByUid == request.auth.uid &&
+                          'deviceId' in incoming() &&
+                          incoming().deviceId is string &&
+                          incoming().deviceId.size() >= 6 &&
+                          'claimedAt' in incoming() &&
+                          isValidTimestamp(incoming().claimedAt) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'claimedByUid', 'deviceId', 'claimedAt', 'updatedAt']))
+                       );
+      allow delete: if isAdmin() && isValidId(keyCode);
+    }
+
+    match /licenses/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'keyCode', 'planId', 'planTitle', 'durationHours', 'priceInr', 'deviceId', 'status', 'source', 'expiresAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'userEmail', 'keyCode', 'planId', 'planTitle', 'durationHours', 'priceInr', 'deviceId', 'status', 'source', 'paymentOrderId', 'expiresAt', 'createdAt', 'updatedAt']) &&
+                       isValidLicense(incoming()) && (
+                         isAdmin() ||
+                         (request.auth.uid == userId &&
+                          incoming().status == 'ACTIVE' &&
+                          incoming().deviceId.size() >= 6 &&
+                          (isVerifiedPaidOrderActivation(incoming()) || isVerifiedVoucherActivation(incoming())))
+                       );
+      allow update: if isSignedIn() && isValidId(userId) &&
+                       isValidLicense(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (request.auth.uid == userId &&
+                          existing().status != 'LOCKED' && (
+                            // First-time device binding on an admin-created license
+                            (existing().deviceId == '' &&
+                             incoming().deviceId.size() >= 6 &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['deviceId', 'updatedAt'])) ||
+                            // Renewing with a fresh verified payment order or unclaimed voucher
+                            (incoming().status == 'ACTIVE' &&
+                             incoming().deviceId.size() >= 6 &&
+                             (existing().deviceId == '' || incoming().deviceId == existing().deviceId) &&
+                             ((isVerifiedPaidOrderActivation(incoming()) &&
+                               (!('paymentOrderId' in existing()) || incoming().paymentOrderId != existing().paymentOrderId)) ||
+                              (isVerifiedVoucherActivation(incoming()) &&
+                               incoming().keyCode != existing().keyCode)))
+                          ))
+                       );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+  }
+}

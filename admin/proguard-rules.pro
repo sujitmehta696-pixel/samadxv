@@ -1,0 +1,4 @@
+-keepattributes Signature,InnerClasses,EnclosingMethod
+-keepattributes *Annotation*
+-keep @androidx.annotation.Keep class * { *; }
+-keepclassmembers class com.example.admin.data.model.** { *; }

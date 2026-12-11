@@ -1,0 +1,168 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator account permitted to control gateway settings, plans, and licenses.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID of the admin." },
+        "email": { "type": "string", "description": "Verified Google account email." },
+        "role": { "type": "string", "enum": ["ADMIN"], "description": "Admin role marker." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when updated." }
+      },
+      "required": ["uid", "email", "role", "createdAt", "updatedAt"]
+    },
+    "GatewayConfig": {
+      "title": "GatewayConfig",
+      "description": "Famgateway API, backend URL, and Telegram channel settings controlled from the Admin APK.",
+      "type": "object",
+      "properties": {
+        "famgatewayApiKey": { "type": "string", "description": "Famgateway API / merchant key." },
+        "backendUrl": { "type": "string", "description": "Admin-configured payment backend base URL." },
+        "telegramUrl": { "type": "string", "description": "Official Telegram channel invite link." },
+        "gatewayEnabled": { "type": "boolean", "description": "Whether Famgateway checkout is active." },
+        "updatedByUid": { "type": "string", "description": "UID of admin who last updated config." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["famgatewayApiKey", "backendUrl", "telegramUrl", "gatewayEnabled", "updatedAt"]
+    },
+    "AdminSecrets": {
+      "title": "AdminSecrets",
+      "description": "Admin-only gateway secret credentials.",
+      "type": "object",
+      "properties": {
+        "famgatewaySecret": { "type": "string", "description": "Famgateway merchant secret or webhook salt." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["famgatewaySecret", "updatedAt"]
+    },
+    "SubscriptionPlan": {
+      "title": "SubscriptionPlan",
+      "description": "Subscription tier controlled by Admin (1 Day 99, 2 Days 149, 1 Week 399, 1 Month 799).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Display title of the plan." },
+        "priceInr": { "type": "integer", "description": "Plan price in INR." },
+        "durationHours": { "type": "integer", "description": "Validity duration in hours." },
+        "badge": { "type": "string", "description": "Short tag label such as STARTER or ELITE." },
+        "active": { "type": "boolean", "description": "Whether the plan is available for purchase." },
+        "sortOrder": { "type": "integer", "description": "Display order." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["title", "priceInr", "durationHours", "badge", "active", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User identity and bound device record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email." },
+        "deviceId": { "type": "string", "description": "Hardware/install device fingerprint." },
+        "activeKeyCode": { "type": "string", "description": "Latest issued key code for quick reference." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "displayName", "email", "deviceId", "createdAt", "updatedAt"]
+    },
+    "PaymentOrder": {
+      "title": "PaymentOrder",
+      "description": "In-app Famgateway checkout order and verification state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "userEmail": { "type": "string", "description": "Buyer email." },
+        "planId": { "type": "string", "description": "Subscription plan document ID." },
+        "amountInr": { "type": "integer", "description": "Exact INR amount matching the plan." },
+        "durationHours": { "type": "integer", "description": "Exact hours matching the plan." },
+        "gateway": { "type": "string", "enum": ["FAMGATEWAY"], "description": "Gateway identifier." },
+        "status": { "type": "string", "enum": ["PENDING", "PAID", "FAILED"], "description": "Order status." },
+        "deviceId": { "type": "string", "description": "Device ID initiating checkout." },
+        "gatewayOrderId": { "type": "string", "description": "Order ID returned by backend/Famgateway." },
+        "paymentUrl": { "type": "string", "description": "Checkout URL opened inside in-app WebView." },
+        "gatewayTxId": { "type": "string", "description": "Verified transaction ID from Famgateway backend." },
+        "paidAt": { "type": "string", "format": "date-time", "description": "Server timestamp when verified paid." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "planId", "amountInr", "durationHours", "gateway", "status", "deviceId", "createdAt", "updatedAt"]
+    },
+    "VoucherKey": {
+      "title": "VoucherKey",
+      "description": "Single-use access key pre-generated by Admin that binds to one user and device on redemption.",
+      "type": "object",
+      "properties": {
+        "keyCode": { "type": "string", "description": "Unique key code." },
+        "planId": { "type": "string", "description": "Plan ID associated with this key." },
+        "durationHours": { "type": "integer", "description": "Validity duration in hours." },
+        "status": { "type": "string", "enum": ["UNCLAIMED", "CLAIMED", "REVOKED"], "description": "Voucher status." },
+        "claimedByUid": { "type": "string", "description": "UID of user who claimed the key." },
+        "deviceId": { "type": "string", "description": "Device bound on claim." },
+        "note": { "type": "string", "description": "Optional admin label." },
+        "claimedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when claimed." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["keyCode", "planId", "durationHours", "status", "createdAt", "updatedAt"]
+    },
+    "UserLicense": {
+      "title": "UserLicense",
+      "description": "Single active license per user (document ID equals userId) with device binding and expiry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "userEmail": { "type": "string", "description": "User email for admin visibility." },
+        "keyCode": { "type": "string", "description": "Generated unique key code (1 user = 1 key)." },
+        "planId": { "type": "string", "description": "Plan ID." },
+        "planTitle": { "type": "string", "description": "Human-readable plan title." },
+        "durationHours": { "type": "integer", "description": "Validity duration in hours." },
+        "priceInr": { "type": "integer", "description": "Price paid in INR." },
+        "deviceId": { "type": "string", "description": "Single bound device identifier." },
+        "status": { "type": "string", "enum": ["ACTIVE", "LOCKED", "EXPIRED"], "description": "License state." },
+        "source": { "type": "string", "enum": ["FAMGATEWAY", "VOUCHER", "ADMIN"], "description": "Activation source." },
+        "paymentOrderId": { "type": "string", "description": "Verified payment order ID if activated via Famgateway." },
+        "expiresAt": { "type": "string", "format": "date-time", "description": "Expiration timestamp after which the app locks." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "keyCode", "planId", "planTitle", "durationHours", "priceInr", "deviceId", "status", "source", "expiresAt", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin accounts."
+    },
+    "/app_config/gateway": {
+      "schema": { "$ref": "#/entities/GatewayConfig" },
+      "description": "Famgateway API, backend URL, and Telegram URL configured by Admin."
+    },
+    "/app_config/admin_secrets": {
+      "schema": { "$ref": "#/entities/AdminSecrets" },
+      "description": "Admin-only gateway secret credentials."
+    },
+    "/subscription_plans/{planId}": {
+      "schema": { "$ref": "#/entities/SubscriptionPlan" },
+      "description": "Admin-managed subscription plans."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles and bound device IDs."
+    },
+    "/payment_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/PaymentOrder" },
+      "description": "Famgateway checkout orders scoped by userId."
+    },
+    "/voucher_keys/{keyCode}": {
+      "schema": { "$ref": "#/entities/VoucherKey" },
+      "description": "Admin-issued single-use voucher keys."
+    },
+    "/licenses/{userId}": {
+      "schema": { "$ref": "#/entities/UserLicense" },
+      "description": "One license record per user, bound to deviceId and expiry."
+    }
+  }
+}
